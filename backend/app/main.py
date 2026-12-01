@@ -1,20 +1,32 @@
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from structlog import get_logger
 
 from app.core.config import settings
 from app.core.logging import configure_logging
+from app.db.session import create_db_engine, create_db_sessionmaker
 
 configure_logging(settings.log_level, json_logs=not settings.debug)
 log = get_logger()
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    engine = create_db_engine()
+    app.state.engine = engine
+    app.state.sessionmaker = create_db_sessionmaker(engine)
     log.info("app_started", env=settings.app_env)
-    yield
-    log.info("app_stopped")
+
+    try:
+        yield
+    finally:
+        await engine.dispose()
+        log.info("app_stopped")
 
 
 def create_app() -> FastAPI:
@@ -27,6 +39,16 @@ def create_app() -> FastAPI:
     @app.get("/healthz", tags=["ops"])
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/readyz", tags=["ops"])
+    async def readyz(request: Request) -> JSONResponse:
+        try:
+            async with request.app.state.engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+
+        return JSONResponse({"status": "ok"})
 
     return app
 
