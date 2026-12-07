@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from structlog import get_logger
 
 from app.api.dev import router as dev_router
+from app.api.v1.router import router as api_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_db_sessionmaker
@@ -36,6 +37,8 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    app.include_router(api_router)
 
     @app.get("/healthz", tags=["ops"])
     async def healthz() -> dict[str, str]:

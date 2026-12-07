@@ -45,4 +45,5 @@ class Ticket(TimestampMixin, Base):
         back_populates="ticket",
         lazy="raise",
         passive_deletes=True,
+        order_by="Message.created_at",
     )
