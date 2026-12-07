@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from structlog import get_logger
 
+from app.api.dev import router as dev_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_db_sessionmaker
@@ -49,6 +50,9 @@ def create_app() -> FastAPI:
             return JSONResponse({"status": "unavailable"}, status_code=503)
 
         return JSONResponse({"status": "ok"})
+
+    if settings.debug:
+        app.include_router(dev_router)
 
     return app
 
