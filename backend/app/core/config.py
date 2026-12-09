@@ -24,6 +24,9 @@ class Settings(BaseSettings):
 
     # --- secure ---
     secret_key: SecretStr
+    access_token_ttl_minutes: int = 480
+    telegram_bot_token: SecretStr | None = None
+    telegram_webhook_secret: SecretStr | None = None
 
     # --- infr ---
     postgres_host: str

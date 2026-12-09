@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Client, ClientChannel, Message, Ticket
-from app.models.enums import Channel, MessageAuthorType, TicketStatus
+from app.models.enums import Channel, MessageAuthorType, MessageStatus, TicketStatus
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,6 +14,7 @@ class InboundResult:
     message: Message
     client_created: bool
     ticket_created: bool
+    duplicate: bool = False
 
 
 async def handle_inbound(
@@ -23,6 +24,7 @@ async def handle_inbound(
     external_id: str,
     text: str,
     display_name: str | None = None,
+    external_message_id: str | None = None,
 ) -> InboundResult:
     client_channel = await session.scalar(
         select(ClientChannel).where(
@@ -67,10 +69,28 @@ async def handle_inbound(
         session.add(ticket)
         await session.flush()
 
+    if external_message_id is not None:
+        existing = await session.scalar(
+            select(Message).where(
+                Message.ticket_id == ticket.id,
+                Message.external_message_id == external_message_id,
+            )
+        )
+        if existing is not None:
+            return InboundResult(
+                ticket=ticket,
+                message=existing,
+                client_created=client_created,
+                ticket_created=False,
+                duplicate=True,
+            )
+
     message = Message(
         ticket_id=ticket.id,
         author_type=MessageAuthorType.CLIENT,
+        external_message_id=external_message_id,
         body_text=text,
+        status=MessageStatus.RECEIVED,
     )
     session.add(message)
     ticket.last_message_at = now

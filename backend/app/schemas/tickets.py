@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.enums import Channel, MessageAuthorType, TicketStatus
+from app.models.enums import Channel, MessageAuthorType, MessageStatus, TicketStatus
 
 
 class ClientOut(BaseModel):
@@ -37,7 +37,11 @@ class MessageOut(BaseModel):
     id: uuid.UUID
     author_type: MessageAuthorType
     author_user_id: uuid.UUID | None
+    external_message_id: str | None
     body_text: str
+    status: MessageStatus
+    error: str | None
+    sent_at: datetime | None
     created_at: datetime
 
 
@@ -47,3 +51,7 @@ class TicketDetailOut(TicketOut):
 
 class ReplyIn(BaseModel):
     body_text: str = Field(min_length=1, max_length=10000)
+
+
+class TicketUpdateIn(BaseModel):
+    status: TicketStatus
